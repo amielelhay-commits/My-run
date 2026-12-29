@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>הריצות שלי</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="הריצות שלי">
+<meta name="theme-color" content="#f2f5f3" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d1412" media="(prefers-color-scheme: dark)">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{--bg:#f2f5f3;--card:#fff;--fg:#12201c;--mute:#5a6b65;--line:#d9e2de;--acc:#e8530e;--on:#fff;--go:#127a52;--pause:#8a5cf6;--bad:#b3261e;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1412;--card:#16211e;--fg:#eaf2ee;--mute:#94a8a0;--line:#2a3a35;--acc:#ff7a3d;--on:#160a04;--go:#3ccf8e;--pause:#b79bff;--bad:#ff8a80;color-scheme:dark}
+ .leaflet-tile{filter:brightness(.65) contrast(1.1) saturate(.8)}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.45 -apple-system,system-ui,sans-serif}
+main{max-width:640px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 14px) max(14px,env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 30px) max(14px,env(safe-area-inset-left));display:flex;flex-direction:column;gap:14px}
+h1{font-size:26px;margin:0}h2{font-size:17px;margin:0 0 8px}
+button,.btn{font:inherit;font-weight:600;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:12px;padding:12px 16px;min-height:48px;cursor:pointer;touch-action:manipulation}
+button.primary{background:var(--acc);border-color:var(--acc);color:var(--on)}
+button.go{background:var(--go);border-color:var(--go);color:var(--on)}
+button.danger{color:var(--bad)}
+button:disabled{opacity:.5}
+.big-btn{font-size:21px;min-height:64px}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1 1 130px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;min-width:0}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.stat b{display:block;font-size:30px;line-height:1.15;font-variant-numeric:tabular-nums;direction:ltr;text-align:right}
+.stat span{color:var(--mute);font-size:13px}
+.stat.wide{grid-column:1/-1;text-align:center}.stat.wide b{font-size:54px;text-align:center}
+.mute{color:var(--mute);font-size:14px}
+.notice{border:1px solid var(--acc);border-radius:12px;padding:10px 12px;font-size:14px}
+.map{height:320px;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:var(--card);direction:ltr;position:relative;z-index:0}
+.map p{direction:rtl;padding:16px;color:var(--mute)}
+.pin{display:flex;align-items:center;justify-content:center;width:100%;height:100%;border-radius:50%;background:var(--card);color:var(--fg);border:2px solid var(--acc);font:700 12px system-ui}
+.pin.s{background:var(--go);border-color:#fff;color:var(--on)}.pin.e{background:var(--fg);border-color:#fff;color:var(--bg)}.pin.p{border-color:var(--pause);color:var(--pause)}
+.run-item{display:block;width:100%;text-align:right;margin-bottom:8px;font-weight:400}
+.run-item strong{display:flex;justify-content:space-between;gap:8px}
+.run-item .note{color:var(--mute);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+svg.chart{display:block;flex:0 0 auto}
+.plot{display:flex;direction:ltr;margin-top:8px}.scroll{overflow-x:auto;flex:1;min-width:0;touch-action:pan-x pan-y;-webkit-overflow-scrolling:touch}
+button.small{min-height:36px;padding:6px 10px;font-size:14px}
+.chart text{fill:var(--mute);font:11px system-ui}
+.readout{min-height:22px;font-weight:600;font-size:14px;text-align:center}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:15px}
+th,td{padding:7px 4px;border-bottom:1px solid var(--line);text-align:center}th{color:var(--mute);font-weight:500;font-size:13px}
+tr.fast td{color:var(--go);font-weight:700}tr.slow td{color:var(--bad);font-weight:700}
+textarea{width:100%;font:inherit;min-height:80px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--fg);padding:10px}
+#lock{position:fixed;inset:0;background:#000;color:#8d9994;z-index:2000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;user-select:none;-webkit-user-select:none;touch-action:none}
+#lock b{font-size:56px;font-variant-numeric:tabular-nums;direction:ltr;color:#c9d3ce}
+#unlock{background:#111;border-color:#333;color:#8d9994;width:240px;position:relative;overflow:hidden;-webkit-touch-callout:none}
+#unlock i{position:absolute;inset:0 0 0 auto;width:0;background:#ffffff22}
+#unlock.holding i{width:100%;transition:width 1.2s linear}
+</style>
+</head>
+<body>
+<main>
+ <section id="home">
+  <h1>הריצות שלי</h1>
+  <p class="mute" id="totals"></p>
+  <button class="primary big-btn" id="newRun" style="width:100%">התחל ריצה</button>
+  <div id="list" style="margin-top:14px"></div>
+  <div class="card">
+   <h2>גיבוי וייצוא</h2>
+   <p class="mute">הריצות נשמרות רק בפלאפון הזה. כדאי לגבות מדי פעם (למשל לאפליקציית "קבצים").</p>
+   <div class="row"><button id="backup">גיבוי מלא</button><button id="csv">ייצוא לטבלה (CSV)</button><button id="restore">שחזור מגיבוי</button></div>
+   <input type="file" id="file" accept=".json,application/json" hidden>
+  </div>
+ </section>
+
+ <section id="live" hidden>
+  <div class="row" style="align-items:center"><h1 id="liveTitle">ריצה</h1><button id="back" style="flex:0 0 auto">חזרה</button></div>
+  <p class="mute" id="gps" role="status"></p>
+  <p class="notice" id="liveNote" hidden></p>
+  <div class="stats" id="liveStats"></div>
+  <div class="row" style="margin:12px 0">
+   <button class="go big-btn" id="start">התחל</button>
+   <button class="primary big-btn" id="pause" hidden>השהה</button>
+   <button class="go big-btn" id="resume" hidden>המשך</button>
+   <button class="big-btn" id="finish" hidden>סיים ושמור</button>
+  </div>
+  <div class="row"><button id="lockBtn" hidden>מצב כיס (מסך שחור)</button><button class="danger" id="discard" hidden>מחק ריצה זו</button></div>
+  <div class="map" id="liveMap" style="margin:12px 0"></div>
+  <div class="card" id="liveChart"></div>
+ </section>
+
+ <section id="detail" hidden>
+  <div class="row" style="align-items:center"><h1 id="dTitle" style="font-size:20px"></h1><button id="dBack" style="flex:0 0 auto">חזרה</button></div>
+  <div class="stats" id="dStats" style="margin:12px 0"></div>
+  <div class="map" id="dMap"></div>
+  <p class="mute">המספרים במפה הם ק"מ. ⏸ מסמן מקום שבו עצרת.</p>
+  <div class="card" id="dChart"></div>
+  <div class="card" style="margin-top:14px"><h2>זמנים לכל ק"מ</h2><table id="splits"></table></div>
+  <div class="card" style="margin-top:14px"><h2><label for="note">הערה לריצה</label></h2><textarea id="note" placeholder="איך הרגשת? מזג אוויר? נעליים?"></textarea><p class="mute" id="saved"></p></div>
+  <div class="row" style="margin-top:14px"><button id="cont">המשך את הריצה הזו</button><button id="gpx">ייצוא GPX</button><button class="danger" id="del">מחק</button></div>
+ </section>
+</main>
+
+<div id="lock" hidden>
+ <b id="lTime"></b><b id="lDist"></b><span id="lPace"></span>
+ <button id="unlock"><i></i>החזק לחוץ לפתיחה</button>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
